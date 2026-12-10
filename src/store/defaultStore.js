@@ -31,7 +31,13 @@ class DefaultStoreModule extends StoreModule {
         }
 
         function clear() {
-            return initExecuteSync(() => (this.storeModule = []));
+            // Empty the array in place so the shared `store` object
+            // (which syncChanges() serialises) sees the same empty array.
+            // Reassigning this.storeModule used to leave the old
+            // contents in the store file on disk.
+            return initExecuteSync(() => {
+                this.storeModule.length = 0;
+            });
         }
 
         function write(...parameters) {
@@ -65,11 +71,21 @@ function setUpDefaultStore() {
 }
 
 // Default Store Functions
+function ensureStoreDir() {
+    const dir = path.dirname(storePath);
+    if (dir && !fs.existsSync(dir)) {
+        // The store used to crash with ENOENT on a fresh machine
+        // because ~/.indy_client/ did not exist yet.
+        fs.mkdirSync(dir, { recursive: true });
+    }
+}
+
 function init() {
     if (!store.pendingMessages) {
         console.log('Initializing Store Module');
         if (!fs.existsSync(storePath)) {
             console.log(`Store file does not exist. Generating one at ${storePath}`);
+            ensureStoreDir();
             fs.writeFileSync(storePath, BASE);
         }
         console.log(`Parsing Store at ${storePath}`);
@@ -78,6 +94,7 @@ function init() {
 }
 
 function syncChanges() {
+    ensureStoreDir();
     fs.writeFileSync(storePath, JSON.stringify(store));
 }
 

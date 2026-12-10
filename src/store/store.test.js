@@ -1,4 +1,8 @@
 'use strict';
+// Use a dedicated store file for tests so they never touch a real
+// agent's ~/.indy_client/agent_store.json.
+process.env.INDY_AGENT_USERNAME = 'test-agent';
+
 const fs = require('fs');
 const path = require('path');
 const homedir = require('os').homedir();
@@ -21,44 +25,55 @@ describe('store', function() {
         });
 
         it('messages.getAll() should create file and return empty array, be persistent', function() {
-            expect(store.messages.getAll() === []);
-            store.messages.write({ some: 'message' });
-            store.messages.write({ another: 'message' });
-            let expected = [{ some: 'message' }, { another: 'message' }];
-            expect(store.messages.getAll() === expected);
-            expect(JSON.parse(fs.readFileSync(storePath)) === expected);
+            expect(store.messages.getAll()).toEqual([]);
+            expect(fs.existsSync(storePath)).toBe(true);
+            store.messages.write(10, { some: 'message' });
+            store.messages.write(20, { another: 'message' });
+            const all = store.messages.getAll();
+            expect(all.length).toBe(2);
+            expect(all[0].did).toBe(10);
+            expect(all[0].message).toEqual({ some: 'message' });
+            expect(all[1].did).toBe(20);
+            const persisted = JSON.parse(fs.readFileSync(storePath));
+            expect(persisted.pendingMessages.length).toBe(2);
+            expect(persisted.pendingMessages[0].did).toBe(10);
             store.messages.clear();
-            expect(store.messages.getAll() === []);
+            expect(store.messages.getAll()).toEqual([]);
+            expect(JSON.parse(fs.readFileSync(storePath)).pendingMessages).toEqual([]);
         });
 
         it('messages.get(id) should get the right message', function() {
-            let record = new store.models.Messages(10, 'Hello');
-            store.messages.write(record);
-            store.messages.write(new store.models.Messages(20, 'Hello'));
-            expect(store.messages.get(record.id) === record);
+            const id = store.messages.write(10, 'Hello');
+            store.messages.write(20, 'Hello');
+            const record = store.messages.get(id);
+            expect(record).not.toBeNull();
+            expect(record.id).toBe(id);
+            expect(record.did).toBe(10);
+            expect(record.message).toBe('Hello');
         });
 
         it('message.delete(id) should delete the right message', function() {
-            let all = [new store.models.Messages(20, 'Hello'), new store.models.Messages(10, 'Hello')];
-            store.messages.write(all[0]);
-            store.messages.write(all[1]);
-            store.messages.delete(all[0].id);
-            expect(store.messages.getAll().length === 1);
-            expect(store.messages.getAll()[0] === all[1]);
+            const firstId = store.messages.write(20, 'Hello');
+            const secondId = store.messages.write(10, 'Hello');
+            store.messages.delete(firstId);
+            const all = store.messages.getAll();
+            expect(all.length).toBe(1);
+            expect(all[0].id).toBe(secondId);
+            expect(all[0].did).toBe(10);
         });
     });
 
     describe('external-store', function() {
         it('Given a valid external store isValidExternalStore method should return true', function() {
-            expect(store.setUp(validStore) === validStore);
+            expect(store.setUp(validStore)).toBe(validStore);
         });
 
         it('Given a invalid external store, missing one module, isValidExternalStore method should return false', function() {
-            expect(store.setUp(inValidStoreMissingModule) !== validStore);
+            expect(store.setUp(inValidStoreMissingModule)).not.toBe(validStore);
         });
 
         it('Given a invalid external store, with one invalid module, isValidExternalStore method should return false', function() {
-            expect(store.setUp(inValidStoreInvalidModule) !== validStore);
+            expect(store.setUp(inValidStoreInvalidModule)).not.toBe(validStore);
         });
     });
 });
