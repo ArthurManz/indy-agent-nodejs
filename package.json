@@ -31,5 +31,10 @@
   },
   "devDependencies": {
     "jest": "^23.5.0"
+  },
+  "overrides": {
+    "js-yaml": "3.15.3",
+    "brace-expansion": "1.1.22",
+    "minimatch": "3.1.5"
   }
 }

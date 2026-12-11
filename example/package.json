@@ -29,5 +29,11 @@
     "chai": "^4.1.2",
     "mocha": "^5.1.1",
     "sinon": "^5.0.7"
+  },
+  "overrides": {
+    "js-yaml": "3.15.3",
+    "brace-expansion": "1.1.22",
+    "minimatch": "3.1.5",
+    "socket.io-parser": "3.4.5"
   }
 }
